@@ -1,0 +1,36 @@
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      cut: {required: true, type: string}
+      channel: {required: true, type: choice, options: [alpha]}
+permissions: {contents: read}
+concurrency: {group: 'release-${{ inputs.channel }}'}
+run-name: release ${{ inputs.channel }} ${{ inputs.cut }}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - env: {GH_TOKEN: '${{ github.token }}', CUT: '${{ inputs.cut }}', CHANNEL: '${{ inputs.channel }}'}
+        run: |
+          echo "started by $GITHUB_ACTOR / $GITHUB_TRIGGERING_ACTOR on $GITHUB_REF"
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/release/$CHANNEL" --jq .object.sha)
+          [ "$tip" = "$CUT" ] || { echo "superseded: the branch is at $tip"; exit 1; }
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: release-alpha
+    permissions: {contents: write}
+    steps:
+      - name: the built-in token tries to create the tag (expected to be refused)
+        id: builtin
+        env: {GH_TOKEN: '${{ github.token }}', CUT: '${{ inputs.cut }}'}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v0.0.${GITHUB_RUN_NUMBER}-alpha.0" -f sha="$CUT"; then echo "CREATED with the built-in token"; else echo "REFUSED for the built-in token"; fi
+      - if: vars.TRIAL_APP_ID != ''
+        id: app
+        uses: actions/create-github-app-token@v2
+        with: {app-id: '${{ vars.TRIAL_APP_ID }}', private-key: '${{ secrets.TRIAL_APP_PRIVATE_KEY }}'}
+      - if: vars.TRIAL_APP_ID != ''
+        env: {GH_TOKEN: '${{ steps.app.outputs.token }}', CUT: '${{ inputs.cut }}'}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v0.0.${GITHUB_RUN_NUMBER}-alpha.1" -f sha="$CUT"

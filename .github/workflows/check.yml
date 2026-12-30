@@ -1,0 +1,16 @@
+name: check
+on:
+  pull_request: {branches: [main, dev, 'release/*']}
+  merge_group:
+  push: {branches: [main, dev]}
+permissions: {contents: read}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # stands in for a build: two changes that pass apart and fail together (one.txt and two.txt)
+      - run: |
+          git log -1 --format='%H parents %P'
+          sleep 20
+          ! { [ -f lines/one.txt ] && [ -f lines/two.txt ]; }

@@ -1,0 +1,13 @@
+name: release request
+on:
+  push: {branches: ['release/*']}
+permissions: {actions: write, contents: read}
+jobs:
+  request:
+    if: ${{ !github.event.created }}
+    runs-on: ubuntu-24.04
+    steps:
+      - env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          echo "pushed by $GITHUB_ACTOR / $GITHUB_TRIGGERING_ACTOR"
+          gh workflow run release.yml -R "$GITHUB_REPOSITORY" --ref main -f cut="$GITHUB_SHA" -f channel="${GITHUB_REF_NAME#release/}"

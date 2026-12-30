@@ -1,0 +1,20 @@
+name: nightly on dev
+on:
+  workflow_dispatch:
+  schedule: [{cron: '17 * * * *'}]
+permissions: {contents: read}
+jobs:
+  cut:
+    runs-on: ubuntu-24.04
+    outputs: {sha: '${{ steps.cut.outputs.sha }}'}
+    steps:
+      - id: cut
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: echo "sha=$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/dev --jq .object.sha)" | tee -a "$GITHUB_OUTPUT"
+  test:
+    needs: cut
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ needs.cut.outputs.sha }}'}
+      - run: echo "workflow from $GITHUB_REF $GITHUB_SHA"; git log -1 --format='tested %H'
