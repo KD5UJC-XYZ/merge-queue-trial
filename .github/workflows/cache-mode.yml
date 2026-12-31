@@ -1,0 +1,20 @@
+name: cache mode
+on: {push: {branches: [cache-mode]}}
+permissions: {contents: read}
+jobs:
+  direct:
+    runs-on: ubuntu-24.04
+    cache-mode: read
+    steps:
+      - run: mkdir -p d && date > d/x
+      - uses: actions/cache@v5
+        with: {path: d, key: "direct-${{ github.run_id }}"}
+  capped:
+    cache-mode: read
+    uses: ./.github/workflows/cache-called.yml
+  control:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: mkdir -p d && date > d/x
+      - uses: actions/cache@v5
+        with: {path: d, key: "control-${{ github.run_id }}"}
